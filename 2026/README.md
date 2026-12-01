@@ -25,6 +25,14 @@ cargo install cargo-nextest cargo-generate flamegraph
 brew install just tracy
 ```
 
+## Session cookie
+
+The puzzle-input script reads `SESSION` from `.env` (gitignored). The cookie is kept in 1Password; `.env.tpl` is the tracked template and `op inject` hydrates it:
+
+```shell
+just hydrate-env "op://<vault>/<item>/<field>"
+```
+
 ## Prepare for a new day
 
 ```shell
