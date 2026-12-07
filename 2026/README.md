@@ -22,6 +22,8 @@ cargo flamegraph
 
 `just tutor` opens Claude Code as a tutor: sounding board and reviewer that never writes the solution. Start it from this directory, since the setup in `.claude/` only loads from here.
 
+In T3 Code, use a project whose folder is this directory, with a Claude model and new threads set to run locally (a worktree thread starts at the repository root, without the tutor).
+
 | Command | What it does |
 |---|---|
 | `/hint` | one more rung of help on the current part |

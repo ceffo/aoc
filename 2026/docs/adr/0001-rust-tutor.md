@@ -15,6 +15,8 @@ approaches with and be reviewed by, without it writing the solutions.
 - The tutor may edit tooling, never solution, test or bench code.
 - Puzzle help follows a ladder: question, technique name, outline, pseudocode.
 - Progress is kept in engram, not in the repo.
+- In T3 Code the tutor is its own project rooted at `2026/`, so that the root
+  `aoc` project keeps ordinary agent threads.
 
 ## Enforcement
 
@@ -24,6 +26,9 @@ The two write paths are closed separately:
   blocks everything else.
 - Shell: the sandbox makes the whole of `2026/` read-only. Cargo builds into
   `/var/tmp/aoc-tutor-target`.
+
+The T3 Code tools that hand work to another agent are denied, since that agent
+would not have these guards.
 
 ## Consequences
 

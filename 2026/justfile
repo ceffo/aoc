@@ -33,5 +33,4 @@ get-input day:
 
 # open the Rust tutor (no SESSION cookie in its env)
 tutor:
-    mkdir -p /var/tmp/aoc-tutor-target
     env -u SESSION claude
