@@ -30,3 +30,8 @@ hydrate-env ref:
 # get the input for a day's puzzle
 get-input day:
     ./scripts/get-aoc-input.rs --day {{day}} --current-working-directory {{justfile_directory()}}
+
+# open the Rust tutor (no SESSION cookie in its env)
+tutor:
+    mkdir -p /var/tmp/aoc-tutor-target
+    env -u SESSION claude

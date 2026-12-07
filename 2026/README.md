@@ -18,6 +18,19 @@ cargo bench
 cargo flamegraph
 ```
 
+## Rust tutor
+
+`just tutor` opens Claude Code as a tutor: sounding board and reviewer that never writes the solution. Start it from this directory, since the setup in `.claude/` only loads from here.
+
+| Command | What it does |
+|---|---|
+| `/hint` | one more rung of help on the current part |
+| `/explore` | discuss an approach, no code |
+| `/evaluate <day>` | correctness, complexity, performance, idiom |
+| `/wrap <day>` | record what you practised |
+
+Everything else, including tooling questions, is plain conversation. The design is in [docs/adr/0001-rust-tutor.md](docs/adr/0001-rust-tutor.md).
+
 ## Quick setup
 ``` shell
 rustup default nightly
