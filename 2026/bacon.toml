@@ -1,0 +1,5 @@
+# `just work <day> <part>` passes both through to
+# `just cycle`.
+[jobs.work]
+command = ["just", "cycle"]
+need_stdout = true

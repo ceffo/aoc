@@ -6,8 +6,27 @@ set -euo pipefail
 trap 'echo "Blocked: tooling-only guard failed" >&2; exit 2' ERR
 
 path=$(jq -er '.tool_input.file_path // .tool_input.notebook_path')
-root=$(realpath -m "${CLAUDE_PROJECT_DIR:?}")
-abs=$(cd "$root" && realpath -m -- "$path")
+root=$(cd -P "${CLAUDE_PROJECT_DIR:?}" && pwd)
+
+# Resolved by hand: macOS has no `realpath -m`.
+case "$path" in
+  /*) abs=$path ;;
+  *) abs=$root/$path ;;
+esac
+case "$abs/" in
+  */../*) echo "Blocked: '..' in $path" >&2; exit 2 ;;
+esac
+if [[ -L $abs ]]; then
+  echo "Blocked: $path is a symlink" >&2
+  exit 2
+fi
+dir=$(dirname "$abs")
+rest=$(basename "$abs")
+while [[ ! -d $dir ]]; do
+  rest=$(basename "$dir")/$rest
+  dir=$(dirname "$dir")
+done
+abs=$(cd -P "$dir" && pwd)/$rest
 rel=${abs#"$root"/}
 
 case "$rel" in

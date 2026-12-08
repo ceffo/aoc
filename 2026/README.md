@@ -7,15 +7,12 @@ His Github is [here](https://github.com/ChristopherBiscardi/advent-of-code)
 
 This year I've pre-set up a series of functionality for testing, benchmarking, and otherwise evaluating the performance of our Rust programs.
 
-This includes the command `just work` which is passed a particular day and part and is the equivalent workflow of running all of these in a row and stopping if one fails, then re-starting the flow after changes.
+`just work <day> <part>` runs `bacon`, which repeats these on every change, stopping at the first failure:
 
 ```
 cargo check
 cargo nextest run
-clippy-tracing --action check
 cargo clippy
-cargo bench
-cargo flamegraph
 ```
 
 ## Rust tutor
@@ -34,10 +31,24 @@ In T3 Code, use a project whose folder is this directory, with a Claude model an
 Everything else, including tooling questions, is plain conversation. The design is in [docs/adr/0001-rust-tutor.md](docs/adr/0001-rust-tutor.md).
 
 ## Quick setup
-``` shell
-rustup default nightly
-cargo install cargo-nextest cargo-generate flamegraph
-brew install just tracy
+
+Rust comes from `rustup` on both systems. Nightly is only needed by the input script, so stable stays the default.
+
+```shell
+rustup toolchain install nightly
+```
+
+Arch Linux (Wayland):
+
+```shell
+sudo pacman -S --needed just jq bacon cargo-nextest cargo-generate cargo-flamegraph perf wl-clipboard bubblewrap socat
+```
+
+macOS:
+
+```shell
+brew install just jq bacon cargo-nextest cargo-generate
+cargo install flamegraph
 ```
 
 ## Session cookie
@@ -60,19 +71,11 @@ Just is used to partially document all tasks, so you (the person reading this) c
 
 I also thought it would be neat to maybe have scripts that run flamegraphs for all of the days and parts easily, so that they could be checked in and viewable on github and generally make it easier to run and document the running of various tools.
 
-```shell
-brew install just
-```
-
 ## cargo-flamegraph
 
 Flamegraphs are great for identifying what's taking up time in a program!
 
 [cargo-flamegraph][cargo-flamegraph] will output an SVG that contains a flamegraph of the given program.
-
-```shell
-cargo install flamegraph
-```
 
 ## Divan
 
@@ -90,10 +93,6 @@ As of this year's AoC, [cargo-nextest][cargo-nextest] doesn't run doctests yet, 
 
 cargo-nextest has what I consider [a positive relationship with the regular `cargo test`](https://nexte.st/book/how-it-works.html#contributing-features-back-to-cargo) and is rightfully a nice place to be experimenting with new testing UX. `cargo test` works well and `cargo nextest` is a forward-looking place for experimentation.
 
-```shell
-cargo install cargo-nextest
-```
-
 ## tracing
 
 The [tracing][tracing] crate is (in my opinion) the modern standard tracing and logging infrastructure tool in the Rust ecosystem. It is maintained by the same group of people working on the tokio async runtime and is extremely widely used.
@@ -107,7 +106,7 @@ Tracy is a profiling tool I'd like to get better at using, especially for profil
 - [tracing_tracy][tracing_tracy]
 - [Tracy][tracy]
 
-Additional steps are needed for Tracy to work.
+Additional steps are needed for Tracy to work. On macOS:
 
 ```shell
 brew install tracy
