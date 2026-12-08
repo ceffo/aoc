@@ -2,7 +2,12 @@ set dotenv-load
 
 # Use `just work day-01 part1` to work on the specific binary for a specific day's problems
 work day part:
-    cargo watch -w {{day}} -x "check -p {{day}}" -s "just test {{day}} {{part}}" -s "just lint {{day}}"
+    bacon work -- {{day}} {{part}}
+# one pass of what `work` re-runs on every change
+cycle day part:
+    cargo check -p {{day}}
+    just test {{day}} {{part}}
+    just lint {{day}}
 lint day:
     cargo clippy -p {{day}}
 test day part:
@@ -13,11 +18,22 @@ bench day part:
     cargo bench --bench {{day}}-bench {{part}} >> {{day}}.bench.txt
 # create the directory for a new day's puzzle and fetch the input
 create day:
-    cargo generate --path ./daily-template --name {{day}}
+    cargo generate --vcs none --path ./daily-template --name {{day}}
     just get-input {{day}}
 
+# run a part in release mode and copy the answer (macOS or Wayland)
 solve day part:
-    time cargo run -r -p {{day}} --bin {{part}} | pbcopy && echo "\n answer: $(pbpaste)"
+    #!/usr/bin/env bash
+    set -euo pipefail
+    answer=$(time cargo run -q -r -p {{day}} --bin {{part}})
+    printf 'answer: %s\n' "$answer"
+    if command -v pbcopy >/dev/null; then
+        printf %s "$answer" | pbcopy
+    elif command -v wl-copy >/dev/null && [[ -n ${WAYLAND_DISPLAY:-} ]]; then
+        printf %s "$answer" | wl-copy
+    else
+        echo "not copied: no pbcopy or wl-copy" >&2
+    fi
 
 # The session cookie lives in a 1Password item. `SESSION_REF` in .env.tpl is
 # replaced with the given secret reference, then `op inject` resolves it.
