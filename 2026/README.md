@@ -32,7 +32,7 @@ Everything else, including tooling questions, is plain conversation. The design 
 
 ## Quick setup
 
-Rust comes from `rustup` on both systems. Nightly is only needed by the input script, so stable stays the default.
+Rust comes from `rustup` on both systems. Nightly is only needed by the scripts in `scripts/`, so stable stays the default.
 
 ```shell
 rustup toolchain install nightly
@@ -53,7 +53,7 @@ cargo install flamegraph
 
 ## Session cookie
 
-The puzzle-input script reads `SESSION` from `.env` (gitignored). The cookie is kept in 1Password; `.env.tpl` is the tracked template and `op inject` hydrates it:
+The puzzle-input and puzzle-text scripts read `SESSION` from `.env` (gitignored). The cookie is kept in 1Password; `.env.tpl` is the tracked template and `op inject` hydrates it:
 
 ```shell
 just hydrate-env "op://<vault>/<item>/<field>"
@@ -64,6 +64,14 @@ just hydrate-env "op://<vault>/<item>/<field>"
 ```shell
 just create <day>
 ```
+
+## Puzzle text
+
+```shell
+just get-puzzle <day>
+```
+
+This writes the puzzle as Markdown to `~/.cache/aoc/2026/<day>.md` (or under `$XDG_CACHE_HOME`), where the tutor can read it. It stays outside the repo because Advent of Code asks people not to redistribute puzzle text. Run it again after solving part 1 to get part 2.
 
 ## Just
 

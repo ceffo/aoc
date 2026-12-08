@@ -36,6 +36,9 @@ case "$rel" in
   daily-template/cargo-generate.toml) exit 0 ;;
   .env.tpl | README.md | .config/nextest.toml) exit 0 ;;
   scripts/*) exit 0 ;;
+  docs/*) exit 0 ;;
+  .claude/skills/*) exit 0 ;;
+  .claude/ouput-styles/*) exit 0 ;;
 esac
 
 echo "Blocked: $rel is not tooling. The user writes all solution, test and bench code. Explain the change in chat and let them type it." >&2
