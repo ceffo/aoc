@@ -13,6 +13,9 @@ approaches with and be reviewed by, without it writing the solutions.
   sandbox) rather than build an agent. A custom Rust or Agent SDK app was
   rejected as a project that competes with the puzzles.
 - The tutor may edit tooling, never solution, test or bench code.
+- `daily-template/` is tooling, including its `.rs` stubs: it is part of the
+  harness, not a solution (2026-12-08). The `day-*` crates generated from it are
+  solution space, apart from their `Cargo.toml`.
 - Puzzle help follows a ladder: question, technique name, outline, pseudocode.
 - Progress is kept in engram, not in the repo.
 - In T3 Code the tutor is its own project rooted at `2026/`, so that the root
