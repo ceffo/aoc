@@ -2,30 +2,30 @@ set dotenv-load
 
 # Use `just work day-01 part1` to work on the specific binary for a specific day's problems
 work day part:
-    bacon work -- {{day}} {{part}}
+    bacon work -- {{ day }} {{ part }}
 # one pass of what `work` re-runs on every change
 cycle day part:
-    cargo check -p {{day}}
-    just test {{day}} {{part}}
-    just lint {{day}}
+    cargo check -p {{ day }}
+    just test {{ day }} {{ part }}
+    just lint {{ day }}
 lint day:
-    cargo clippy -p {{day}}
+    cargo clippy -p {{ day }}
 test day part:
-    cargo nextest run -p {{day}} {{part}}
+    cargo nextest run -p {{ day }} {{ part }}
 bench-all:
     cargo bench -q > benchmarks.txt
 bench day part:
-    cargo bench --bench {{day}}-bench {{part}} >> {{day}}.bench.txt
+    cargo bench --bench {{ day }}-bench {{ part }} >> {{ day }}.bench.txt
 # create the directory for a new day's puzzle and fetch the input
 create day:
-    cargo generate --vcs none --path ./daily-template --name {{day}}
-    just get-input {{day}}
+    cargo generate --vcs none --path ./daily-template --name {{ day }}
+    just get-input {{ day }}
 
 # run a part in release mode and copy the answer (macOS or Wayland)
 solve day part:
     #!/usr/bin/env bash
     set -euo pipefail
-    answer=$(time cargo run -q -r -p {{day}} --bin {{part}})
+    answer=$(time cargo run -q -r -p {{ day }} --bin {{ part }})
     printf 'answer: %s\n' "$answer"
     if command -v pbcopy >/dev/null; then
         printf %s "$answer" | pbcopy
@@ -41,15 +41,15 @@ solve day part:
 
 # write .env from .env.tpl using a 1Password secret reference
 hydrate-env ref:
-    sed 's|SESSION_REF|{{ref}}|g' .env.tpl | op inject --force --out-file .env
+    sed 's|SESSION_REF|{{ ref }}|g' .env.tpl | op inject --force --out-file .env
 
 # get the input for a day's puzzle
 get-input day:
-    ./scripts/get-aoc-input.rs --day {{day}} --current-working-directory {{justfile_directory()}}
+    ./scripts/get-aoc-input.rs --day {{ day }} --current-working-directory {{ justfile_directory() }}
 
 # fetch a day's puzzle text into ~/.cache/aoc/2026 (rerun after part 1 to get part 2)
 get-puzzle day:
-    cargo +nightly -Zscript scripts/get-aoc-puzzle.rs {{day}}
+    cargo +nightly -Zscript scripts/get-aoc-puzzle.rs {{ day }}
 
 # open the Rust tutor (no SESSION cookie in its env)
 tutor:
