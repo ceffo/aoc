@@ -109,6 +109,7 @@ mod tests {
     }
 
     #[rstest]
+    #[case("obbvb", 16)]
     #[case("roygbv", 11)]
     #[case("vbgyor", 30)]
     #[case("vvvvvv", 35)]
