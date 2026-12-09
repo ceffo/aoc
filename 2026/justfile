@@ -16,6 +16,10 @@ bench-all:
     cargo bench -q > benchmarks.txt
 bench day part:
     cargo bench --bench {{ day }}-bench {{ part }} >> {{ day }}.bench.txt
+# flamegraph of a part, looped by its benchmark (one run is too short to sample)
+profile day part:
+    mkdir -p target/profile && cd target/profile && RUSTFLAGS="-C force-frame-pointers=yes" cargo flamegraph --profile profiling -p {{ day }} --bench {{ day }}-bench -c "record -F 997 --call-graph fp" -o {{ day }}-{{ part }}.svg -- --bench --min-time 3 {{ part }}
+    @echo "open in a browser: {{ justfile_directory() }}/target/profile/{{ day }}-{{ part }}.svg"
 # create the directory for a new day's puzzle and fetch the input
 create day:
     cargo generate --vcs none --path ./daily-template --name {{ day }}

@@ -1,6 +1,6 @@
-use nom::{IResult, Parser, character::complete::anychar, combinator::{all_consuming, map_res}, multi::many1};
+use crate::common::*;
 
-#[tracing::instrument]
+#[tracing::instrument(skip_all)]
 pub fn process(input: &str) -> miette::Result<String> {
     let (_, waypoints) = parse_input(input)
         .map_err(|e| miette::miette!("Failed to parse input: {}", e))?;
@@ -12,15 +12,16 @@ pub fn process(input: &str) -> miette::Result<String> {
     Ok(total_distance.to_string())
 }
 
+#[tracing::instrument(skip_all)]
 // Returns the index of the waypoint in `waypoints` that has the highest travel distance from `start`.
-fn get_highest_travel_distance(start: &Waypoint, waypoints: &[Waypoint]) -> (usize, u8) {
+fn get_highest_travel_distance(start: Waypoint, waypoints: &[Waypoint]) -> Option<(usize, u8)> {
     waypoints.iter()
         .enumerate()
         .map(|(i, &next)| (i, start.get_travel_distance(next)))
-        .max_by_key(|(_, distance)| *distance)
-        .unwrap_or((0, 0))
+        .max_by_key(|(_, distance)| *distance)        
 }
 
+#[tracing::instrument(skip_all)]
 // Greedy reorder: from Red, always go next to the waypoint with the highest travel distance.
 // Returns the new order, each waypoint paired with the distance travelled to reach it.
 fn reorder_waypoints(waypoints: &[Waypoint]) -> Vec<(Waypoint, u8)> {
@@ -28,10 +29,14 @@ fn reorder_waypoints(waypoints: &[Waypoint]) -> Vec<(Waypoint, u8)> {
     let mut current = Waypoint::Red;
     let mut reordered = Vec::with_capacity(remaining.len());
     for i in 0..remaining.len() {
-        let (index, distance) = get_highest_travel_distance(&current, &remaining[i..]);
-        swap_head(&mut remaining[i..], index);
-        current = remaining[i];
-        reordered.push((current, distance));
+        match get_highest_travel_distance(current, &remaining[i..]) {
+            Some((index, distance)) => {
+                swap_head(&mut remaining[i..], index);
+                current = remaining[i];
+                reordered.push((current, distance));
+            }
+            None => break, // no more waypoints to process
+        }
     }
     reordered
 }
@@ -41,51 +46,6 @@ fn swap_head<T>(xs: &mut [T], i: usize) {
         xs.swap(0, i);
     }
 }
-
-fn parse_input(input: &str) -> IResult<&str, Vec<Waypoint>> {
-    all_consuming(parse_waypoints).parse(input.trim_end())
-}
-
-fn parse_waypoints(input: &str) -> IResult<&str, Vec<Waypoint>> {
-    many1(parse_waypoint).parse(input)
-}
-
-fn parse_waypoint(input: &str) -> IResult<&str, Waypoint> {
-    map_res(anychar, Waypoint::try_from).parse(input)
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Waypoint { Red, Orange, Yellow, Green, Blue, Violet }
-
-// Implement TryFrom<char> for Waypoint to allow conversion from a character to a Waypoint.
-impl TryFrom<char> for Waypoint {
-    type Error = char;
-    
-    fn try_from(value: char) -> Result<Self, Self::Error> {
-        match value {
-            'r' => Ok(Waypoint::Red),
-            'o' => Ok(Waypoint::Orange),
-            'y' => Ok(Waypoint::Yellow),
-            'g' => Ok(Waypoint::Green),
-            'b' => Ok(Waypoint::Blue),
-            'v' => Ok(Waypoint::Violet),
-            other => Err(other),
-        }
-    }
-}
-
-impl Waypoint {
-    const ALL: [Self; 6] = [Self::Red, Self::Orange, Self::Yellow, Self::Green, Self::Blue, Self::Violet];
-
-    // Returns the number of waypoints traveled from self to next, wrapping around if necessary.
-    fn get_travel_distance(self, next: Self ) -> u8 {
-        let current_index = self as u8;
-        let next_index = next as u8;
-        (next_index + WAYPOINTS - current_index - 1) % WAYPOINTS + 1
-    }
-}
-
-const WAYPOINTS: u8 = Waypoint::ALL.len() as u8;
 
 #[cfg(test)]
 mod tests {
@@ -123,7 +83,7 @@ mod tests {
         #[case] waypoints: Vec<Waypoint>,
         #[case] expected: usize,
     ) {
-        assert_eq!(expected, get_highest_travel_distance(&start, &waypoints).0);
+        assert_eq!(expected, get_highest_travel_distance(start, &waypoints).map(|(i, _)| i).unwrap_or(0));
     }
 
     #[rstest]
