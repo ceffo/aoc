@@ -33,6 +33,3 @@ features = [
     "fmt",
     "env-filter",
 ]
-
-[workspace.lints.cargo]
-unused_workspace_dependencies = "allow"

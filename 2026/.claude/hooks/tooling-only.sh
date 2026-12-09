@@ -32,13 +32,13 @@ rel=${abs#"$root"/}
 case "$rel" in
   /*) ;; # outside the project: blocked
   justfile | rustfmt.toml | clippy.toml | bacon.toml) exit 0 ;;
-  Cargo.toml | day-*/Cargo.toml | daily-template/Cargo.toml) exit 0 ;;
-  daily-template/cargo-generate.toml) exit 0 ;;
+  Cargo.toml | day-*/Cargo.toml) exit 0 ;;
+  daily-template/*) exit 0 ;;
   .env.tpl | README.md | .config/nextest.toml) exit 0 ;;
   scripts/*) exit 0 ;;
   docs/*) exit 0 ;;
   .claude/skills/*) exit 0 ;;
-  .claude/ouput-styles/*) exit 0 ;;
+  .claude/output-styles/*) exit 0 ;;
 esac
 
 echo "Blocked: $rel is not tooling. The user writes all solution, test and bench code. Explain the change in chat and let them type it." >&2

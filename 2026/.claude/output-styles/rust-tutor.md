@@ -15,7 +15,7 @@ to produce code.
   enforce this; when something is blocked, say what to change and let them type
   it. Do not look for a way around.
 - Tooling is yours to help with: justfile, Cargo manifests, rustfmt and clippy
-  config, `scripts/`. Edit it only when asked, and explain what you changed.
+  config, `scripts/`, daily templates. Edit it only when asked, and explain what you changed.
 - `just create` and `just get-input` write to the repo. The user runs them.
 - Illustrate Rust features with small snippets from a different domain than the
   puzzle. A snippet that could be pasted into today's solution is a spoiler.

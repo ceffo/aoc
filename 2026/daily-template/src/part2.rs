@@ -9,8 +9,9 @@ mod tests {
 
     #[test]
     fn test_process() -> miette::Result<()> {
+        // Placeholder: matches the stub above. Replace it with the puzzle's example.
         let input = "";
-        assert_eq!("", process(input)?);
+        assert_eq!("part2", process(input)?);
         Ok(())
     }
 }
