@@ -39,6 +39,7 @@ case "$rel" in
   docs/*) exit 0 ;;
   .claude/skills/*) exit 0 ;;
   .claude/output-styles/*) exit 0 ;;
+  .vscode/* | */.vscode/*) exit 0 ;;
 esac
 
 echo "Blocked: $rel is not tooling. The user writes all solution, test and bench code. Explain the change in chat and let them type it." >&2

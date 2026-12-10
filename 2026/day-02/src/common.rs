@@ -42,6 +42,12 @@ impl TryFrom<char> for Waypoint {
 impl Waypoint {
     pub(crate) const ALL: [Self; 6] = [Self::Red, Self::Orange, Self::Yellow, Self::Green, Self::Blue, Self::Violet];
 
+    // Addition in modular arithmetic
+    pub(crate) fn add(self, n: u8) -> Self {
+        // reducing n to make sure we don't overflow the u8 range, and then wrapping around using modulo
+        Self::ALL[((self as u8 + n % WAYPOINTS) % WAYPOINTS) as usize]      
+    }
+
     // Returns the number of waypoints traveled from self to next, wrapping around if necessary.
     pub(crate) fn get_travel_distance(self, next: Self ) -> u8 {
         let current_index = self as u8;
@@ -56,6 +62,28 @@ pub(crate) const WAYPOINTS: u8 = Waypoint::ALL.len() as u8;
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    #[rstest]
+    #[case(Waypoint::Red, 0, Waypoint::Red)]
+    #[case(Waypoint::Red, 1, Waypoint::Orange)]
+    #[case(Waypoint::Red, 2, Waypoint::Yellow)]
+    #[case(Waypoint::Red, 3, Waypoint::Green)]
+    #[case(Waypoint::Red, 4, Waypoint::Blue)]
+    #[case(Waypoint::Red, 5, Waypoint::Violet)]
+    #[case(Waypoint::Red, 6, Waypoint::Red)]
+    #[case(Waypoint::Red, 7, Waypoint::Orange)]
+    #[case(Waypoint::Orange, 0, Waypoint::Orange)]
+    #[case(Waypoint::Orange, 1, Waypoint::Yellow)]
+    #[case(Waypoint::Orange, 2, Waypoint::Green)]
+    #[case(Waypoint::Orange, 3, Waypoint::Blue)]
+    #[case(Waypoint::Orange, 4, Waypoint::Violet)]
+    #[case(Waypoint::Orange, 5, Waypoint::Red)]
+    #[case(Waypoint::Orange, 6, Waypoint::Orange)]
+    #[case(Waypoint::Orange, 255, Waypoint::Blue)]
+    fn test_add(#[case] waypoint: Waypoint, #[case] n: u8, #[case] expected: Waypoint) {
+        let actual = waypoint.add(n);
+        assert_eq!(expected, actual);
+    }
 
     #[rstest]
     #[case(Waypoint::Red, Waypoint::Orange, 1)]

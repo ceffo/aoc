@@ -2,9 +2,9 @@ use crate::common::*;
 
 #[tracing::instrument(skip_all)]
 pub fn process(input: &str) -> miette::Result<String> {
-    let (_, waypoints) = parse_input(input)
-        .map_err(|e| miette::miette!("Failed to parse input: {}", e))?;
-    
+    let (_, waypoints) =
+        parse_input(input).map_err(|e| miette::miette!("Failed to parse input: {}", e))?;
+
     let total_distance = reorder_waypoints(&waypoints)
         .iter()
         .map(|&(_, d)| d as u32)
@@ -12,78 +12,67 @@ pub fn process(input: &str) -> miette::Result<String> {
     Ok(total_distance.to_string())
 }
 
-#[tracing::instrument(skip_all)]
-// Returns the index of the waypoint in `waypoints` that has the highest travel distance from `start`.
-fn get_highest_travel_distance(start: Waypoint, waypoints: &[Waypoint]) -> Option<(usize, u8)> {
-    waypoints.iter()
-        .enumerate()
-        .map(|(i, &next)| (i, start.get_travel_distance(next)))
-        .max_by_key(|(_, distance)| *distance)        
-}
-
-#[tracing::instrument(skip_all)]
-// Greedy reorder: from Red, always go next to the waypoint with the highest travel distance.
+// Greedy reorder: from Red, always go next to the farthest waypoint still left.
 // Returns the new order, each waypoint paired with the distance travelled to reach it.
+#[tracing::instrument(skip_all)]
 fn reorder_waypoints(waypoints: &[Waypoint]) -> Vec<(Waypoint, u8)> {
-    let mut remaining = waypoints.to_vec();
+    let mut remaining = count_waypoints(waypoints);
+    let mut reordered = Vec::with_capacity(waypoints.len());
     let mut current = Waypoint::Red;
-    let mut reordered = Vec::with_capacity(remaining.len());
-    for i in 0..remaining.len() {
-        match get_highest_travel_distance(current, &remaining[i..]) {
-            Some((index, distance)) => {
-                swap_head(&mut remaining[i..], index);
-                current = remaining[i];
-                reordered.push((current, distance));
-            }
-            None => break, // no more waypoints to process
-        }
+    for _ in 0..waypoints.len() {
+        let (next, distance) = farthest_first(current)
+            .find(|&(w, _)| remaining[w as usize] > 0)
+            .expect("one waypoint is left for each remaining iteration");
+
+        remaining[next as usize] -= 1;
+        reordered.push((next, distance));
+        current = next;
     }
     reordered
 }
 
-fn swap_head<T>(xs: &mut [T], i: usize) {
-    if i < xs.len() {
-        xs.swap(0, i);
+// How many times each waypoint appears, indexed by `waypoint as usize`.
+fn count_waypoints(waypoints: &[Waypoint]) -> [u32; WAYPOINTS as usize] {
+    let mut counts = [0; WAYPOINTS as usize];
+    for &waypoint in waypoints {
+        counts[waypoint as usize] += 1;
     }
+    counts
+}
+
+// Every waypoint with its travel distance from `from`, farthest first.
+fn farthest_first(from: Waypoint) -> impl Iterator<Item = (Waypoint, u8)> {
+    (1..=WAYPOINTS).rev().map(move |d| (from.add(d), d))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use Waypoint::*;
     use rstest::rstest;
 
     #[rstest]
-    #[case(vec![1, 2, 3, 4], 2, vec![3, 2, 1, 4])]
-    #[case(vec![1, 2, 3, 4], 3, vec![4, 2, 3, 1])]
-    #[case(vec![1, 2, 3, 4], 1, vec![2, 1, 3, 4])]
-    #[case(vec![1, 2, 3, 4], 0, vec![1, 2, 3, 4])] // swap with self
-    #[case(vec![1, 2, 3, 4], 4, vec![1, 2, 3, 4])] // out of bounds: no-op
-    #[case(vec![1, 2, 3, 4], usize::MAX, vec![1, 2, 3, 4])] // out of bounds: no-op
-    #[case(vec![1], 0, vec![1])]
-    #[case(vec![], 0, vec![])] // empty slice: no-op
-    fn test_swap_head(#[case] mut input: Vec<i32>, #[case] i: usize, #[case] expected: Vec<i32>) {
-        swap_head(&mut input, i);
-        assert_eq!(expected, input);
+    #[case(&[], [0, 0, 0, 0, 0, 0])]
+    #[case(&[Red, Orange, Yellow, Green, Blue, Violet], [1, 1, 1, 1, 1, 1])]
+    #[case(&[Orange, Red, Red], [2, 1, 0, 0, 0, 0])]
+    #[case(&[Violet, Violet, Violet], [0, 0, 0, 0, 0, 3])]
+    fn test_count_waypoints(
+        #[case] waypoints: &[Waypoint],
+        #[case] expected: [u32; WAYPOINTS as usize],
+    ) {
+        assert_eq!(expected, count_waypoints(waypoints));
     }
 
-    use Waypoint::*;
-
     #[rstest]
-    #[case(Red, vec![Orange, Yellow, Violet], 2)] // distances 1, 2, 5
-    #[case(Red, vec![Violet, Yellow, Orange], 0)] // distances 5, 2, 1
-    #[case(Red, vec![Orange, Violet, Yellow], 1)] // max in the middle
-    #[case(Red, vec![Red, Violet], 0)] // staying on the same waypoint costs a full lap (6)
-    #[case(Yellow, vec![Orange, Green], 0)] // wraps around: Yellow->Orange is 5, Yellow->Green is 1
-    #[case(Violet, vec![Red, Orange, Violet], 2)] // Violet->Violet is a full lap
-    #[case(Blue, vec![Green], 0)] // single element
-    #[case(Red, vec![Violet, Orange, Violet], 2)] // tie: max_by_key keeps the last maximum
-    #[case(Red, vec![], 0)] // empty slice falls back to 0
-    fn test_get_highest_travel_distance(
-        #[case] start: Waypoint,
-        #[case] waypoints: Vec<Waypoint>,
-        #[case] expected: usize,
-    ) {
-        assert_eq!(expected, get_highest_travel_distance(start, &waypoints).map(|(i, _)| i).unwrap_or(0));
+    #[case(Red, [Red, Violet, Blue, Green, Yellow, Orange])]
+    #[case(Green, [Green, Yellow, Orange, Red, Violet, Blue])]
+    #[case(Violet, [Violet, Blue, Green, Yellow, Orange, Red])]
+    fn test_farthest_first(#[case] from: Waypoint, #[case] order: [Waypoint; 6]) {
+        let expected: Vec<_> = order.into_iter().zip([6, 5, 4, 3, 2, 1]).collect();
+        assert_eq!(
+            expected,
+            farthest_first(from).collect::<Vec<_>>()
+        );
     }
 
     #[rstest]
@@ -96,15 +85,54 @@ mod tests {
         let waypoints = parse_input(input).unwrap().1;
         let expected = parse_input(order).unwrap().1;
         let reordered = reorder_waypoints(&waypoints);
-        assert_eq!(expected, reordered.iter().map(|&(w, _)| w).collect::<Vec<_>>());
-        assert_eq!(total, reordered.iter().map(|&(_, d)| d as u32).sum::<u32>());
+        assert_eq!(
+            expected,
+            reordered.iter().map(|&(w, _)| w).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            total,
+            reordered.iter().map(|&(_, d)| d as u32).sum::<u32>()
+        );
     }
 
+    // Tries every input of 0 to 6 waypoints.
     #[test]
-    fn test_swap_head_on_subslice_only_touches_subslice() {
-        let mut xs = [1, 2, 3, 4, 5];
-        swap_head(&mut xs[2..], 2);
-        assert_eq!([1, 2, 5, 4, 3], xs);
+    fn test_reorder_waypoints_invariants() {
+        let mut inputs: Vec<Vec<Waypoint>> = vec![vec![]];
+        for _ in 0..=6 {
+            for input in &inputs {
+                let reordered = reorder_waypoints(input);
+
+                let visited: Vec<_> = reordered.iter().map(|&(w, _)| w).collect();
+                assert_eq!(
+                    count_waypoints(input),
+                    count_waypoints(&visited),
+                    "input: {input:?}"
+                );
+
+                let mut current = Red;
+                for (i, &(next, distance)) in reordered.iter().enumerate() {
+                    assert_eq!(
+                        current.get_travel_distance(next),
+                        distance,
+                        "input: {input:?}"
+                    );
+                    // greedy: nothing left to visit was farther than the one picked
+                    assert!(
+                        visited[i..]
+                            .iter()
+                            .all(|&w| current.get_travel_distance(w) <= distance),
+                        "input: {input:?}"
+                    );
+                    current = next;
+                }
+            }
+            // extend every input by one waypoint, in all possible ways
+            inputs = inputs
+                .iter()
+                .flat_map(|input| Waypoint::ALL.map(|w| [input.as_slice(), &[w]].concat()))
+                .collect();
+        }
     }
 
     #[rstest]
@@ -113,8 +141,16 @@ mod tests {
     #[case("vvvvvv", 35)]
     #[case("groovyyoyo", 55)]
     #[case("roygbvroygbvroygbv", 103)]
+    #[case("rybryb\n", 32)] // trailing newline, as in the input file
     fn test_process(#[case] input: &str, #[case] expected: u32) -> miette::Result<()> {
         assert_eq!(expected.to_string(), process(input)?);
         Ok(())
+    }
+
+    #[rstest]
+    #[case("")]
+    #[case("rxb")]
+    fn test_process_rejects_invalid_input(#[case] input: &str) {
+        assert!(process(input).is_err());
     }
 }
