@@ -27,6 +27,11 @@ version = "0.2.21"
 features = ["trace"]
 default-features = false
 
+# release speed with symbols, so flamegraphs show function names (`just profile`)
+[profile.profiling]
+inherits = "release"
+debug = true
+
 [workspace.dependencies.tracing-subscriber]
 version = "0.3.23"
 features = [
