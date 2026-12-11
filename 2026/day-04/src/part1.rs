@@ -1,3 +1,5 @@
+use crate::common::*;
+
 #[tracing::instrument]
 pub fn process(_input: &str) -> miette::Result<String> {
     Ok("part1".to_string())
