@@ -1,5 +1,5 @@
 use crate::{
-    grid::Point,
+    grid::{Point, Vec2},
     map::{Cell, Map, parse_input},
 };
 use itertools::Itertools;
@@ -12,9 +12,11 @@ pub fn process(input: &str) -> miette::Result<String> {
 }
 
 fn has_a_square_tree(map: &Map, origin: Point, side: usize) -> bool {
+    let side = side as isize;
     [(0, 0), (0, side), (side, 0), (side, side)]
         .into_iter()
-        .all(|(x, y)| map.get(origin + Point { x, y }) == Some(&Cell::Tree))
+        .map(|(x, y)| origin.translate(Vec2 { x, y }))
+        .all(|p| p.and_then(|p| map.get(p)) == Some(&Cell::Tree))
 }
 
 fn count_trees_squares(map: &Map) -> usize {

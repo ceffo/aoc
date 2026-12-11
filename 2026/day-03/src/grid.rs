@@ -1,5 +1,8 @@
 use miette::miette;
-use std::{fmt, ops::Add};
+use std::{
+    fmt,
+    ops::{Add, Sub},
+};
 
 #[derive(PartialEq, Eq)]
 pub struct Grid<T> {
@@ -9,17 +12,50 @@ pub struct Grid<T> {
 }
 
 /// A position in a grid: `x` is the column, `y` the row.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Point {
     pub x: usize,
     pub y: usize,
 }
 
-impl Add for Point {
-    type Output = Point;
+impl fmt::Debug for Point {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({}, {})", self.x, self.y)
+    }
+}
 
-    fn add(self, other: Point) -> Point {
-        Point {
+impl Point {
+    pub fn translate(&self, v: Vec2) -> Option<Point> {
+        Some(Point {
+            x: self.x.checked_add_signed(v.x)?,
+            y: self.y.checked_add_signed(v.y)?,
+        })
+    }
+}
+
+/// The vector going from `other` to `self`.
+impl Sub for Point {
+    type Output = Vec2;
+
+    fn sub(self, other: Self) -> Vec2 {
+        Vec2 {
+            x: self.x as isize - other.x as isize,
+            y: self.y as isize - other.y as isize,
+        }
+    }
+}
+
+// a vector in two dimensions
+#[derive(Clone, Copy)]
+pub struct Vec2 {
+    pub x: isize,
+    pub y: isize,
+}
+
+impl Add for Vec2 {
+    type Output = Vec2;
+    fn add(self, other: Self) -> Self {
+        Self {
             x: self.x + other.x,
             y: self.y + other.y,
         }
@@ -74,6 +110,17 @@ impl<T> Grid<T> {
 
     fn column(&self, x: usize) -> impl Iterator<Item = &T> {
         self.cells.iter().skip(x).step_by(self.width)
+    }
+
+    /// Every cell with its position, row by row.
+    pub fn cells(&self) -> impl Iterator<Item = (Point, &T)> {
+        self.cells.iter().enumerate().map(|(i, cell)| {
+            let p = Point {
+                x: i % self.width,
+                y: i / self.width,
+            };
+            (p, cell)
+        })
     }
 }
 
@@ -164,6 +211,20 @@ mod tests {
             columns,
             vec![vec![1, 4], vec![2, 5], vec![3, 6]]
         );
+        Ok(())
+    }
+
+    #[rstest]
+    #[case(vec![1,2,3,4,5,6], 3, vec![(0,0,1), (1,0,2), (2,0,3), (0,1,4), (1,1,5), (2,1,6)])]
+    #[case(vec![], 0, vec![])]
+    fn test_cells(
+        #[case] cells: Vec<u32>,
+        #[case] width: usize,
+        #[case] expected: Vec<(usize, usize, u32)>,
+    ) -> miette::Result<()> {
+        let grid = Grid::new(cells, width)?;
+        let visited: Vec<_> = grid.cells().map(|(p, &cell)| (p.x, p.y, cell)).collect();
+        assert_eq!(visited, expected);
         Ok(())
     }
 }
