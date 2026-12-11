@@ -1,12 +1,5 @@
 use miette::miette;
-use std::fmt;
-
-// Code and tests shared by part 1 and part 2: the domain types, the parser,
-// helpers both parts call. Start a part with `use crate::common::*;`.
-//
-// Anything only one part needs stays in that part's file. `mod common` is
-// private on purpose: in a release build (`just solve`) an item nobody uses
-// warns, which is the cleanup check.
+use std::{fmt, ops::Add};
 
 #[derive(PartialEq, Eq)]
 pub struct Grid<T> {
@@ -15,14 +8,25 @@ pub struct Grid<T> {
     height: usize,
 }
 
-// Point is a tuple of two `usize`s.
-pub type Point = (usize, usize);
-
-pub fn offset_point(p: Point, offset: Point) -> Point {
-    (p.0 + offset.0, p.1 + offset.1)
+/// A position in a grid: `x` is the column, `y` the row.
+#[derive(Clone, Copy)]
+pub struct Point {
+    pub x: usize,
+    pub y: usize,
 }
 
-impl<T: Clone> Grid<T> {
+impl Add for Point {
+    type Output = Point;
+
+    fn add(self, other: Point) -> Point {
+        Point {
+            x: self.x + other.x,
+            y: self.y + other.y,
+        }
+    }
+}
+
+impl<T> Grid<T> {
     pub fn new(cells: Vec<T>, width: usize) -> miette::Result<Self> {
         if !cells.len().is_multiple_of(width) {
             return Err(miette!(
@@ -40,20 +44,28 @@ impl<T: Clone> Grid<T> {
         })
     }
 
+    pub fn from_rows(rows: Vec<Vec<T>>) -> miette::Result<Self> {
+        let width = rows.first().map_or(0, Vec::len);
+        if let Some(y) = rows.iter().position(|row| row.len() != width) {
+            return Err(miette!(
+                "row {} has {} cells, expected {width}",
+                y + 1,
+                rows[y].len()
+            ));
+        }
+        Self::new(
+            rows.into_iter().flatten().collect(),
+            width,
+        )
+    }
+
     pub fn get(&self, p: Point) -> Option<&T> {
-        self.at(p)
-    }
-
-    pub fn width(&self) -> usize {
-        self.width
-    }
-
-    pub fn height(&self) -> usize {
-        self.height
+        (p.x < self.width && p.y < self.height).then(|| &self.cells[p.y * self.width + p.x])
     }
 
     pub fn rows(&self) -> impl Iterator<Item = &[T]> {
-        self.cells.chunks(self.width)
+        // `chunks` panics on 0, which is the width of an empty grid
+        self.cells.chunks(self.width.max(1))
     }
 
     pub fn columns(&self) -> impl Iterator<Item = impl Iterator<Item = &T>> {
@@ -63,22 +75,13 @@ impl<T: Clone> Grid<T> {
     fn column(&self, x: usize) -> impl Iterator<Item = &T> {
         self.cells.iter().skip(x).step_by(self.width)
     }
-
-    fn at(&self, p: Point) -> Option<&T> {
-        if p.0 < self.width && p.1 < self.height {
-            Some(&self.cells[p.1 * self.width + p.0])
-        } else {
-            None
-        }
-    }
 }
 
 // One line per row, each cell printed with its own `Debug`.
 impl<T: fmt::Debug> fmt::Debug for Grid<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "Grid {}x{}", self.width, self.height)?;
-        // `chunks` panics on 0, which is the width of an empty grid
-        for row in self.cells.chunks(self.width.max(1)) {
+        for row in self.rows() {
             for cell in row {
                 write!(f, "{cell:?}")?;
             }
@@ -124,12 +127,12 @@ mod tests {
     #[test]
     fn test_get() -> miette::Result<()> {
         let grid = Grid::new(vec![1, 2, 3, 4], 2)?;
-        assert_eq!(grid.get((0, 0)), Some(&1));
-        assert_eq!(grid.get((1, 0)), Some(&2));
-        assert_eq!(grid.get((0, 1)), Some(&3));
-        assert_eq!(grid.get((1, 1)), Some(&4));
-        assert_eq!(grid.get((2, 0)), None);
-        assert_eq!(grid.get((0, 2)), None);
+        assert_eq!(grid.get(Point { x: 0, y: 0 }), Some(&1));
+        assert_eq!(grid.get(Point { x: 1, y: 0 }), Some(&2));
+        assert_eq!(grid.get(Point { x: 0, y: 1 }), Some(&3));
+        assert_eq!(grid.get(Point { x: 1, y: 1 }), Some(&4));
+        assert_eq!(grid.get(Point { x: 2, y: 0 }), None);
+        assert_eq!(grid.get(Point { x: 0, y: 2 }), None);
         Ok(())
     }
 
@@ -139,6 +142,13 @@ mod tests {
         let rows: Vec<_> = grid.rows().map(|row| row.to_vec()).collect();
         assert_eq!(rows.len(), 2);
         assert_eq!(rows, vec![vec![1, 2], vec![3, 4]]);
+        Ok(())
+    }
+
+    #[test]
+    fn test_rows_of_empty_grid() -> miette::Result<()> {
+        let grid = Grid::<u32>::new(vec![], 0)?;
+        assert_eq!(grid.rows().count(), 0);
         Ok(())
     }
 
