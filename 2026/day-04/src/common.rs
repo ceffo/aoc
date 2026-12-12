@@ -43,6 +43,7 @@ fn parse_color(input: &str) -> IResult<&str, Color> {
     map_res(anychar, Color::try_from).parse(input)
 }
 
+#[tracing::instrument(skip_all)]
 pub(crate) fn parse_barcode(input: &str) -> IResult<&str, BarCode> {
     let maybe_color = alt((
         map(parse_color, Some),
@@ -60,6 +61,25 @@ impl BarCode {
     pub fn new(colors: Vec<Option<Color>>) -> Self {
         Self { colors }
     }
+}
+
+#[tracing::instrument(skip_all)]
+pub(crate) fn least_instructions(barcode: &BarCode) -> usize {
+    (1..=barcode.colors.len())
+        .find(|&l| has_instruction_of_length(barcode, l))
+        .expect("a period equal to the barcode length should always work")
+}
+
+#[tracing::instrument(skip_all)]
+pub(crate) fn has_instruction_of_length(barcode: &BarCode, l: usize) -> bool {
+    let mut slots = vec![None; l];
+    for (i, &bc) in barcode.colors.iter().enumerate() {
+        let Some(c) = bc else { continue };
+        if *slots[i % l].get_or_insert(c) != c {
+            return false;
+        }
+    }
+    true
 }
 
 #[cfg(test)]

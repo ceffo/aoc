@@ -14,24 +14,6 @@ pub fn process(input: &str) -> miette::Result<String> {
 }
 
 #[tracing::instrument(skip_all)]
-fn least_instructions(barcode: &BarCode) -> usize {
-    (1..=barcode.colors.len())
-        .find(|&l| has_instruction_of_length(barcode, l))
-        .expect("a period equal to the barcode length should always work")
-}
-
-#[tracing::instrument(skip_all)]
-fn has_instruction_of_length(barcode: &BarCode, l: usize) -> bool {
-    let mut slots = vec![None; l];
-    for (i, &bc) in barcode.colors.iter().enumerate() {
-        let Some(c) = bc else { continue };
-        if *slots[i % l].get_or_insert(c) != c {
-            return false;
-        }
-    }
-    true
-}
-
 fn parse_input(input: &str) -> IResult<&str, Vec<BarCode>> {
     all_consuming(separated_list1(
         line_ending,
