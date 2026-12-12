@@ -61,7 +61,7 @@ pub(crate) fn parse_input(input: &str) -> IResult<&str, Vec<BarCode>> {
 
 #[derive(Debug, PartialEq)]
 pub struct BarCode {
-    colors: Vec<Option<Color>>,
+    pub(crate) colors: Vec<Option<Color>>,
 }
 
 impl BarCode {
@@ -69,8 +69,6 @@ impl BarCode {
         Self { colors }
     }
 }
-
-pub type Instruction = Vec<Color>;
 
 #[cfg(test)]
 mod tests {
