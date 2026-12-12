@@ -8,9 +8,9 @@
 use nom::{
     IResult, Parser,
     branch::alt,
-    character::complete::{anychar, char, line_ending},
-    combinator::{all_consuming, map, map_res, value},
-    multi::{many1, separated_list1},
+    character::complete::{anychar, char},
+    combinator::{map, map_res, value},
+    multi::many1,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,20 +43,12 @@ fn parse_color(input: &str) -> IResult<&str, Color> {
     map_res(anychar, Color::try_from).parse(input)
 }
 
-fn parse_barcode(input: &str) -> IResult<&str, BarCode> {
+pub(crate) fn parse_barcode(input: &str) -> IResult<&str, BarCode> {
     let maybe_color = alt((
         map(parse_color, Some),
         value(None, char('?')),
     ));
     many1(maybe_color).map(BarCode::new).parse(input)
-}
-
-pub(crate) fn parse_input(input: &str) -> IResult<&str, Vec<BarCode>> {
-    all_consuming(separated_list1(
-        line_ending,
-        parse_barcode,
-    ))
-    .parse(input.trim_end())
 }
 
 #[derive(Debug, PartialEq)]
@@ -131,38 +123,5 @@ mod tests {
     #[case::leading_newline("\nr")]
     fn test_parse_barcode_rejects(#[case] input: &str) {
         assert!(parse_barcode(input).is_err());
-    }
-
-    #[rstest]
-    #[case::single_line("r?")]
-    #[case::trailing_newline("r?\n")]
-    #[case::trailing_blank_lines("r?\n\n")]
-    fn test_parse_input_single(#[case] input: &str) {
-        let expected = vec![BarCode::new(vec![Some(Color::Red), None])];
-        assert_eq!(Ok(("", expected)), parse_input(input));
-    }
-
-    #[rstest]
-    #[case::lf("r?\n??\nv\n")]
-    #[case::crlf("r?\r\n??\r\nv\r\n")]
-    fn test_parse_input_lines(#[case] input: &str) {
-        let expected = vec![
-            BarCode::new(vec![Some(Color::Red), None]),
-            BarCode::new(vec![None, None]),
-            BarCode::new(vec![Some(Color::Violet)]),
-        ];
-        assert_eq!(Ok(("", expected)), parse_input(input));
-    }
-
-    #[rstest]
-    #[case::empty("")]
-    #[case::only_newline("\n")]
-    #[case::leading_newline("\nr")]
-    #[case::blank_line_between("r\n\ng")]
-    #[case::invalid_first_line("x\nr")]
-    #[case::invalid_mid_line("rxg")]
-    #[case::invalid_last_line("r\nx")]
-    fn test_parse_input_rejects(#[case] input: &str) {
-        assert!(parse_input(input).is_err());
     }
 }

@@ -1,6 +1,11 @@
 use crate::common::*;
 use miette::miette;
 
+use nom::{
+    IResult, Parser, character::complete::line_ending, combinator::all_consuming,
+    multi::separated_list1,
+};
+
 #[tracing::instrument(skip_all)]
 pub fn process(input: &str) -> miette::Result<String> {
     let (_, barcodes) = parse_input(input).map_err(|e| miette!("failed to parse input: {}", e))?;
@@ -27,11 +32,52 @@ fn has_instruction_of_length(barcode: &BarCode, l: usize) -> bool {
     true
 }
 
+fn parse_input(input: &str) -> IResult<&str, Vec<BarCode>> {
+    all_consuming(separated_list1(
+        line_ending,
+        parse_barcode,
+    ))
+    .parse(input.trim_end())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use rstest::rstest;
     use std::time::Duration;
+
+    #[rstest]
+    #[case::single_line("r?")]
+    #[case::trailing_newline("r?\n")]
+    #[case::trailing_blank_lines("r?\n\n")]
+    fn test_parse_input_single(#[case] input: &str) {
+        let expected = vec![BarCode::new(vec![Some(Color::Red), None])];
+        assert_eq!(Ok(("", expected)), parse_input(input));
+    }
+
+    #[rstest]
+    #[case::lf("r?\n??\nv\n")]
+    #[case::crlf("r?\r\n??\r\nv\r\n")]
+    fn test_parse_input_lines(#[case] input: &str) {
+        let expected = vec![
+            BarCode::new(vec![Some(Color::Red), None]),
+            BarCode::new(vec![None, None]),
+            BarCode::new(vec![Some(Color::Violet)]),
+        ];
+        assert_eq!(Ok(("", expected)), parse_input(input));
+    }
+
+    #[rstest]
+    #[case::empty("")]
+    #[case::only_newline("\n")]
+    #[case::leading_newline("\nr")]
+    #[case::blank_line_between("r\n\ng")]
+    #[case::invalid_first_line("x\nr")]
+    #[case::invalid_mid_line("rxg")]
+    #[case::invalid_last_line("r\nx")]
+    fn test_parse_input_rejects(#[case] input: &str) {
+        assert!(parse_input(input).is_err());
+    }
 
     #[rstest]
     #[case::single_colour("r", 1)]
