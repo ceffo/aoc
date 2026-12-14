@@ -1,0 +1,172 @@
+use std::num::NonZeroUsize;
+
+use crate::custom_error::AocError;
+
+// A machine's button
+pub(crate) enum Button {
+    Constant(usize),
+    Mul(usize),
+    Div(NonZeroUsize),
+    Replace(usize, usize),
+    Octal,
+    Backspace,
+}
+
+impl Button {
+    fn apply(&self, input: usize) -> Result<usize, AocError> {
+        match *self {
+            Self::Constant(n) => append_digits(input, n).ok_or(AocError::Overflow),
+            Self::Mul(n) => input.checked_mul(n).ok_or(AocError::Overflow),
+            Self::Div(n) => Ok(input / n),
+            Self::Replace(s, r) => Ok(replace_digits(input, s, r)),
+            Self::Backspace => Ok(input / 10),
+            Self::Octal => Ok(as_octal(input)),
+        }
+    }
+}
+
+fn append_digits(input: usize, n: usize) -> Option<usize> {
+    let digits = n.checked_ilog10().unwrap_or(0) + 1;
+    10usize
+        .checked_pow(digits)?
+        .checked_mul(input)?
+        .checked_add(n)
+}
+
+fn replace_digits(input: usize, s: usize, r: usize) -> usize {
+    let as_str = input.to_string();
+    let new_str = as_str.replace(&s.to_string(), &r.to_string());
+    new_str.parse::<usize>().expect("should be a number")
+}
+
+fn as_octal(input: usize) -> usize {
+    format!("{input:o}")
+        .parse()
+        .expect("octal digits are all in decimal digits")
+}
+
+pub(crate) struct Machine {
+    state: usize,
+}
+
+impl Machine {
+    pub(crate) fn new() -> Self {
+        Machine { state: 0 }
+    }
+
+    pub(crate) fn press(&mut self, button: &Button) -> Result<&mut Self, AocError> {
+        self.state = button.apply(self.state)?;
+        Ok(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Tests for what lives above go here, so they run once, not once per part.
+    use rstest::rstest;
+
+    use super::*;
+
+    fn div(n: usize) -> Button {
+        Button::Div(NonZeroUsize::new(n).expect("non-zero divisor"))
+    }
+
+    #[rstest]
+    #[case::single_digit(Button::Constant(3), 12, 123)]
+    #[case::multi_digit(Button::Constant(12), 3, 312)]
+    #[case::constant_with_zero_inside(Button::Constant(10), 5, 510)]
+    #[case::append_zero(Button::Constant(0), 7, 70)]
+    #[case::append_to_zero(Button::Constant(7), 0, 7)]
+    #[case::zero_to_zero(Button::Constant(0), 0, 0)]
+    fn test_constant(#[case] button: Button, #[case] input: usize, #[case] expected: usize) {
+        assert_eq!(expected, button.apply(input).unwrap());
+    }
+
+    #[rstest]
+    #[case::plain(Button::Mul(3), 14, 42)]
+    #[case::by_one(Button::Mul(1), 14, 14)]
+    #[case::by_zero(Button::Mul(0), 14, 0)]
+    #[case::of_zero(Button::Mul(14), 0, 0)]
+    fn test_mul(#[case] button: Button, #[case] input: usize, #[case] expected: usize) {
+        assert_eq!(expected, button.apply(input).unwrap());
+    }
+
+    #[rstest]
+    #[case::exact(div(2), 10, 5)]
+    #[case::truncates(div(3), 10, 3)]
+    #[case::divisor_larger(div(11), 10, 0)]
+    #[case::by_one(div(1), usize::MAX, usize::MAX)]
+    #[case::of_zero(div(5), 0, 0)]
+    fn test_div(#[case] button: Button, #[case] input: usize, #[case] expected: usize) {
+        assert_eq!(expected, button.apply(input).unwrap());
+    }
+
+    #[rstest]
+    #[case::every_occurrence(Button::Replace(1, 2), 1213, 2223)]
+    #[case::multi_digit_match(Button::Replace(12, 7), 12312, 737)]
+    #[case::longer_replacement(Button::Replace(3, 45), 313, 45145)]
+    #[case::no_match(Button::Replace(9, 1), 1234, 1234)]
+    #[case::leading_zero_dropped(Button::Replace(1, 0), 105, 5)]
+    #[case::becomes_zero(Button::Replace(1, 0), 1, 0)]
+    #[case::replace_zeros(Button::Replace(0, 8), 1002, 1882)]
+    #[case::replace_zero_value(Button::Replace(0, 8), 0, 8)]
+    fn test_replace(#[case] button: Button, #[case] input: usize, #[case] expected: usize) {
+        assert_eq!(expected, button.apply(input).unwrap());
+    }
+
+    #[rstest]
+    #[case::several_digits(1234, 123)]
+    #[case::trailing_zero(100, 10)]
+    #[case::single_digit(7, 0)]
+    #[case::zero(0, 0)]
+    fn test_backspace(#[case] input: usize, #[case] expected: usize) {
+        assert_eq!(
+            expected,
+            Button::Backspace.apply(input).unwrap()
+        );
+    }
+
+    #[rstest]
+    #[case::zero(0, 0)]
+    #[case::below_base(7, 7)]
+    #[case::base(8, 10)]
+    #[case::two_digits(15, 17)]
+    #[case::base_squared(64, 100)]
+    fn test_octal(#[case] input: usize, #[case] expected: usize) {
+        assert_eq!(
+            expected,
+            Button::Octal.apply(input).unwrap()
+        );
+    }
+
+    #[rstest]
+    #[case::constant_shift(Button::Constant(1), usize::MAX)]
+    #[case::constant_add(Button::Constant(9), usize::MAX / 10)]
+    #[case::mul(Button::Mul(2), usize::MAX)]
+    fn test_overflow(#[case] button: Button, #[case] input: usize) {
+        assert!(matches!(
+            button.apply(input),
+            Err(AocError::Overflow)
+        ));
+    }
+
+    #[test]
+    fn test_machine_applies_presses_in_order() {
+        let mut machine = Machine::new();
+        machine
+            .press(&Button::Constant(12))
+            .and_then(|m| m.press(&Button::Mul(3)))
+            .and_then(|m| m.press(&Button::Backspace))
+            .expect("presses should succeed");
+
+        assert_eq!(3, machine.state);
+    }
+
+    #[test]
+    fn test_machine_keeps_its_state_when_a_press_fails() {
+        let mut machine = Machine { state: usize::MAX };
+
+        assert!(machine.press(&Button::Mul(2)).is_err());
+        assert_eq!(usize::MAX, machine.state);
+    }
+}

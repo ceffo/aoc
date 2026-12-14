@@ -7,8 +7,15 @@ pub enum AocError {
     #[error(transparent)]
     #[diagnostic(code(aoc::io_error))]
     IoError(#[from] std::io::Error),
+
     #[diagnostic(code(aoc::parse_error))]
     ParseError(String),
+
+    #[diagnostic(code(aoc::divide_by_zero))]
+    DivideByZero,
+
+    #[diagnostic(code(aoc::overflow_error))]
+    Overflow,
 }
 
 impl Display for AocError {
@@ -16,6 +23,8 @@ impl Display for AocError {
         match self {
             AocError::IoError(e) => write!(f, "{}", e),
             AocError::ParseError(e) => write!(f, "{}", e),
+            AocError::DivideByZero => f.write_str("divide by zero"),
+            AocError::Overflow => f.write_str("overflow"),
         }
     }
 }
