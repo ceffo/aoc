@@ -1,8 +1,19 @@
-use std::{collections::HashSet, num::NonZeroUsize};
+use std::num::NonZeroUsize;
+
+use nom::{
+    IResult, Parser,
+    branch::alt,
+    bytes::complete::tag,
+    character::complete::{char, space1, usize},
+    combinator::{all_consuming, map, map_res, value},
+    multi::separated_list1,
+    sequence::{delimited, preceded, separated_pair},
+};
 
 use crate::custom_error::AocError;
 
 /// A machine's button
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Button {
     Constant(usize),
     Mul(usize),
@@ -13,7 +24,7 @@ pub(crate) enum Button {
 }
 
 impl Button {
-    fn apply(&self, input: usize) -> Result<usize, AocError> {
+    pub(crate) fn apply(&self, input: usize) -> Result<usize, AocError> {
         match *self {
             Self::Constant(n) => append_digits(input, n).ok_or(AocError::Overflow),
             Self::Mul(n) => input.checked_mul(n).ok_or(AocError::Overflow),
@@ -23,6 +34,38 @@ impl Button {
             Self::Octal => Ok(as_octal(input)),
         }
     }
+}
+
+/// Parse one button, brackets included, e.g. `[1->9]`
+fn parse_button(input: &str) -> IResult<&str, Button> {
+    let label = alt((
+        value(Button::Octal, tag("oct")),
+        value(Button::Backspace, tag("bksp")),
+        map(preceded(char('*'), usize), Button::Mul),
+        map(
+            preceded(
+                char('/'),
+                map_res(usize, NonZeroUsize::try_from),
+            ),
+            Button::Div,
+        ),
+        // before `Constant`, which would accept the `A` of `A->B`
+        map(
+            separated_pair(usize, tag("->"), usize),
+            |(s, r)| Button::Replace(s, r),
+        ),
+        map(usize, Button::Constant),
+    ));
+    delimited(char('['), label, char(']')).parse(input)
+}
+
+pub(crate) fn parse_input(input: &str) -> IResult<&str, Vec<Button>> {
+    all_consuming(parse_buttons).parse(input.trim_end())
+}
+
+/// Parse a line of space separated buttons
+fn parse_buttons(input: &str) -> IResult<&str, Vec<Button>> {
+    separated_list1(space1, parse_button).parse(input)
 }
 
 fn append_digits(input: usize, n: usize) -> Option<usize> {
@@ -45,31 +88,8 @@ fn as_octal(input: usize) -> usize {
         .expect("octal digits are all in decimal digits")
 }
 
-/// Return all distinct values obtained by pushing up to k buttons
-fn distinct_values(buttons: &[Button], k: usize) -> Result<impl Iterator<Item = usize>, AocError> {
-    let mut seen = HashSet::from([0]);
-    let mut frontier = vec![0];
-
-    for _ in 0..k {
-        let mut next = Vec::new();
-        for &value in &frontier {
-            for button in buttons {
-                let new = button.apply(value)?;
-                if seen.insert(new) {
-                    next.push(new);
-                }
-            }
-        }
-        frontier = next;
-    }
-    Ok(seen.into_iter())
-}
-
 #[cfg(test)]
 mod tests {
-    use std::iter::repeat_n;
-
-    use itertools::Itertools;
     // Tests for what lives above go here, so they run once, not once per part.
     use rstest::rstest;
 
@@ -77,6 +97,49 @@ mod tests {
 
     fn div(n: usize) -> Button {
         Button::Div(NonZeroUsize::new(n).expect("non-zero divisor"))
+    }
+
+    #[rstest]
+    #[case::constant("[7]", Button::Constant(7))]
+    #[case::multi_digit_constant("[120]", Button::Constant(120))]
+    #[case::mul("[*11]", Button::Mul(11))]
+    #[case::div("[/7]", div(7))]
+    #[case::replace("[1->9]", Button::Replace(1, 9))]
+    #[case::replace_zero("[0->8]", Button::Replace(0, 8))]
+    #[case::octal("[oct]", Button::Octal)]
+    #[case::backspace("[bksp]", Button::Backspace)]
+    fn test_parse_button(#[case] input: &str, #[case] expected: Button) {
+        assert_eq!(Ok(("", expected)), parse_button(input));
+    }
+
+    #[rstest]
+    #[case::empty("")]
+    #[case::empty_label("[]")]
+    #[case::unknown_label("[hex]")]
+    #[case::unclosed("[7")]
+    #[case::unopened("7]")]
+    #[case::division_by_zero("[/0]")]
+    #[case::missing_operand("[*]")]
+    #[case::missing_replacement("[1->]")]
+    fn test_parse_button_rejects(#[case] input: &str) {
+        assert!(parse_button(input).is_err());
+    }
+
+    #[test]
+    fn test_parse_buttons_stops_at_newline() {
+        let expected = vec![
+            Button::Constant(9),
+            Button::Mul(9),
+            div(2),
+            Button::Replace(1, 9),
+            Button::Octal,
+            Button::Backspace,
+        ];
+
+        assert_eq!(
+            Ok(("\n", expected)),
+            parse_buttons("[9] [*9] [/2] [1->9] [oct] [bksp]\n")
+        );
     }
 
     #[rstest]
@@ -154,96 +217,6 @@ mod tests {
     fn test_overflow(#[case] button: Button, #[case] input: usize) {
         assert!(matches!(
             button.apply(input),
-            Err(AocError::Overflow)
-        ));
-    }
-
-    fn sorted_distinct_values(buttons: &[Button], k: usize) -> Vec<usize> {
-        let values = distinct_values(buttons, k).expect("no press should fail");
-        let mut v = values.collect_vec();
-        v.sort_unstable();
-        v
-    }
-
-    #[rstest]
-    #[case::single_button(&[Button::Constant(3)], 1, &[0, 3])]
-    #[case::one_press_each(&[Button::Constant(1), Button::Constant(2)], 1, &[0, 1, 2])]
-    #[case::keeps_intermediate_values(
-        &[Button::Constant(1), Button::Constant(2)],
-        2,
-        &[0, 1, 2, 11, 12, 21, 22]
-    )]
-    #[case::duplicates_are_merged(&[Button::Constant(1), Button::Constant(1)], 2, &[0, 1, 11])]
-    #[case::leading_no_op(&[Button::Mul(3), Button::Constant(2)], 2, &[0, 2, 6, 22])]
-    #[case::back_to_zero(&[Button::Constant(7), Button::Backspace], 2, &[0, 7, 77])]
-    #[case::only_no_ops(&[Button::Mul(3), Button::Backspace], 2, &[0])]
-    #[case::zero_presses(&[Button::Constant(3)], 0, &[0])]
-    #[case::one_button_repeated(&[Button::Constant(3)], 2, &[0, 3, 33])]
-    #[case::no_buttons(&[], 1, &[0])]
-    fn test_distinct_values(
-        #[case] buttons: &[Button],
-        #[case] k: usize,
-        #[case] expected: &[usize],
-    ) {
-        assert_eq!(
-            expected,
-            sorted_distinct_values(buttons, k)
-        );
-    }
-
-    #[rstest]
-    fn test_distinct_values_check_against_brute_force(#[values(1, 2, 3, 4, 5, 6)] k: usize) {
-        let buttons = [
-            Button::Constant(12),
-            Button::Mul(3),
-            div(2),
-            Button::Replace(1, 4),
-            Button::Octal,
-            Button::Backspace,
-        ];
-
-        // Same walk, but every press of every sequence is applied.
-        let mut exhaustive = HashSet::from([0]);
-        for sequence in repeat_n(buttons.iter(), k).multi_cartesian_product() {
-            let mut state = 0;
-            for button in sequence {
-                let new_state = button.apply(state).expect("no press should fail");
-                exhaustive.insert(new_state);
-                state = new_state;
-            }
-        }
-        let mut expected: Vec<usize> = exhaustive.into_iter().collect();
-        expected.sort_unstable();
-
-        assert_eq!(
-            expected,
-            sorted_distinct_values(&buttons, k)
-        );
-    }
-
-    #[test]
-    fn test_distinct_values_matches_the_puzzle_example() {
-        let buttons = [
-            Button::Constant(9),
-            Button::Mul(9),
-            div(2),
-            Button::Replace(1, 9),
-            Button::Octal,
-            Button::Backspace,
-        ];
-
-        assert_eq!(
-            4268,
-            sorted_distinct_values(&buttons, 3).iter().sum::<usize>()
-        );
-    }
-
-    #[test]
-    fn test_distinct_values_reports_overflow() {
-        let buttons = [Button::Constant(usize::MAX), Button::Mul(2)];
-
-        assert!(matches!(
-            distinct_values(&buttons, 2),
             Err(AocError::Overflow)
         ));
     }
