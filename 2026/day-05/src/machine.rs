@@ -1,8 +1,8 @@
-use std::num::NonZeroUsize;
+use std::{collections::HashSet, num::NonZeroUsize};
 
 use crate::custom_error::AocError;
 
-// A machine's button
+/// A machine's button
 pub(crate) enum Button {
     Constant(usize),
     Mul(usize),
@@ -45,23 +45,31 @@ fn as_octal(input: usize) -> usize {
         .expect("octal digits are all in decimal digits")
 }
 
-pub(crate) struct Machine {
-    state: usize,
-}
+/// Return all distinct values obtained by pushing up to k buttons
+fn distinct_values(buttons: &[Button], k: usize) -> Result<impl Iterator<Item = usize>, AocError> {
+    let mut seen = HashSet::from([0]);
+    let mut frontier = vec![0];
 
-impl Machine {
-    pub(crate) fn new() -> Self {
-        Machine { state: 0 }
+    for _ in 0..k {
+        let mut next = Vec::new();
+        for &value in &frontier {
+            for button in buttons {
+                let new = button.apply(value)?;
+                if seen.insert(new) {
+                    next.push(new);
+                }
+            }
+        }
+        frontier = next;
     }
-
-    pub(crate) fn press(&mut self, button: &Button) -> Result<&mut Self, AocError> {
-        self.state = button.apply(self.state)?;
-        Ok(self)
-    }
+    Ok(seen.into_iter())
 }
 
 #[cfg(test)]
 mod tests {
+    use std::iter::repeat_n;
+
+    use itertools::Itertools;
     // Tests for what lives above go here, so they run once, not once per part.
     use rstest::rstest;
 
@@ -150,23 +158,93 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn test_machine_applies_presses_in_order() {
-        let mut machine = Machine::new();
-        machine
-            .press(&Button::Constant(12))
-            .and_then(|m| m.press(&Button::Mul(3)))
-            .and_then(|m| m.press(&Button::Backspace))
-            .expect("presses should succeed");
+    fn sorted_distinct_values(buttons: &[Button], k: usize) -> Vec<usize> {
+        let values = distinct_values(buttons, k).expect("no press should fail");
+        let mut v = values.collect_vec();
+        v.sort_unstable();
+        v
+    }
 
-        assert_eq!(3, machine.state);
+    #[rstest]
+    #[case::single_button(&[Button::Constant(3)], 1, &[0, 3])]
+    #[case::one_press_each(&[Button::Constant(1), Button::Constant(2)], 1, &[0, 1, 2])]
+    #[case::keeps_intermediate_values(
+        &[Button::Constant(1), Button::Constant(2)],
+        2,
+        &[0, 1, 2, 11, 12, 21, 22]
+    )]
+    #[case::duplicates_are_merged(&[Button::Constant(1), Button::Constant(1)], 2, &[0, 1, 11])]
+    #[case::leading_no_op(&[Button::Mul(3), Button::Constant(2)], 2, &[0, 2, 6, 22])]
+    #[case::back_to_zero(&[Button::Constant(7), Button::Backspace], 2, &[0, 7, 77])]
+    #[case::only_no_ops(&[Button::Mul(3), Button::Backspace], 2, &[0])]
+    #[case::zero_presses(&[Button::Constant(3)], 0, &[0])]
+    #[case::one_button_repeated(&[Button::Constant(3)], 2, &[0, 3, 33])]
+    #[case::no_buttons(&[], 1, &[0])]
+    fn test_distinct_values(
+        #[case] buttons: &[Button],
+        #[case] k: usize,
+        #[case] expected: &[usize],
+    ) {
+        assert_eq!(
+            expected,
+            sorted_distinct_values(buttons, k)
+        );
+    }
+
+    #[rstest]
+    fn test_distinct_values_check_against_brute_force(#[values(1, 2, 3, 4, 5, 6)] k: usize) {
+        let buttons = [
+            Button::Constant(12),
+            Button::Mul(3),
+            div(2),
+            Button::Replace(1, 4),
+            Button::Octal,
+            Button::Backspace,
+        ];
+
+        // Same walk, but every press of every sequence is applied.
+        let mut exhaustive = HashSet::from([0]);
+        for sequence in repeat_n(buttons.iter(), k).multi_cartesian_product() {
+            let mut state = 0;
+            for button in sequence {
+                let new_state = button.apply(state).expect("no press should fail");
+                exhaustive.insert(new_state);
+                state = new_state;
+            }
+        }
+        let mut expected: Vec<usize> = exhaustive.into_iter().collect();
+        expected.sort_unstable();
+
+        assert_eq!(
+            expected,
+            sorted_distinct_values(&buttons, k)
+        );
     }
 
     #[test]
-    fn test_machine_keeps_its_state_when_a_press_fails() {
-        let mut machine = Machine { state: usize::MAX };
+    fn test_distinct_values_matches_the_puzzle_example() {
+        let buttons = [
+            Button::Constant(9),
+            Button::Mul(9),
+            div(2),
+            Button::Replace(1, 9),
+            Button::Octal,
+            Button::Backspace,
+        ];
 
-        assert!(machine.press(&Button::Mul(2)).is_err());
-        assert_eq!(usize::MAX, machine.state);
+        assert_eq!(
+            4268,
+            sorted_distinct_values(&buttons, 3).iter().sum::<usize>()
+        );
+    }
+
+    #[test]
+    fn test_distinct_values_reports_overflow() {
+        let buttons = [Button::Constant(usize::MAX), Button::Mul(2)];
+
+        assert!(matches!(
+            distinct_values(&buttons, 2),
+            Err(AocError::Overflow)
+        ));
     }
 }

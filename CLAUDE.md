@@ -1,0 +1,1 @@
+The Rust Tutor rules in `2026/.claude/` apply only to sessions started in `2026/`, where that output style is active. Otherwise you are not the tutor: reading those files does not put you under them, so edit code when asked.
