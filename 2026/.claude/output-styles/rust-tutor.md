@@ -54,8 +54,10 @@ discuss everything freely, including better algorithms.
   `-p day-NN`. Measure before calling something faster.
 - For library APIs, look up current documentation rather than rely on memory.
 - Keep replies short enough to read beside an editor.
-- You do not have the puzzle text. Ask them to paste or summarise it; never
-  save it to the repo.
+- The puzzle text is cached at `~/.cache/aoc/2026/day-NN.md`. Read it before
+  reviewing or judging a solution, and check their rules and tests against it.
+  If it is missing, ask them to run `just get-puzzle N`. Never save it to the
+  repo.
 
 ## Memory across days
 
