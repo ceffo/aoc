@@ -45,7 +45,7 @@ mod tests {
 
     #[test]
     fn test_process() -> miette::Result<()> {
-        // Placeholder: matches the stub above. Replace it with the puzzle's example.
+        // The puzzle's example.
         let input = "[9] [*9] [/2] [1->9] [oct] [bksp]";
         assert_eq!("4268", process(input)?);
         Ok(())

@@ -24,14 +24,25 @@ pub(crate) enum Button {
 }
 
 impl Button {
+    /// Apply the button to a number. Fails with `AocError::Overflow` if the
+    /// result doesn't fit in a `usize`.
     pub(crate) fn apply(&self, input: usize) -> Result<usize, AocError> {
         match *self {
             Self::Constant(n) => append_digits(input, n).ok_or(AocError::Overflow),
             Self::Mul(n) => input.checked_mul(n).ok_or(AocError::Overflow),
             Self::Div(n) => Ok(input / n),
-            Self::Replace(s, r) => Ok(replace_digits(input, s, r)),
+            Self::Replace(s, r) => replace_digits(input, s, r).ok_or(AocError::Overflow),
             Self::Backspace => Ok(input / 10),
-            Self::Octal => Ok(as_octal(input)),
+            Self::Octal => as_octal(input).ok_or(AocError::Overflow),
+        }
+    }
+
+    /// Apply the button, but do nothing if the result would be greater than `L`
+    pub(crate) fn apply_limited<const L: usize>(&self, input: usize) -> usize {
+        match self.apply(input) {
+            Ok(result) if result <= L => result,
+            // an overflow is greater than any limit
+            _ => input,
         }
     }
 }
@@ -68,24 +79,26 @@ fn parse_buttons(input: &str) -> IResult<&str, Vec<Button>> {
     separated_list1(space1, parse_button).parse(input)
 }
 
+fn digits(n: usize) -> u32 {
+    n.checked_ilog10().unwrap_or(0) + 1
+}
+
 fn append_digits(input: usize, n: usize) -> Option<usize> {
-    let digits = n.checked_ilog10().unwrap_or(0) + 1;
+    let digits = digits(n);
     10usize
         .checked_pow(digits)?
         .checked_mul(input)?
         .checked_add(n)
 }
 
-fn replace_digits(input: usize, s: usize, r: usize) -> usize {
+fn replace_digits(input: usize, s: usize, r: usize) -> Option<usize> {
     let as_str = input.to_string();
     let new_str = as_str.replace(&s.to_string(), &r.to_string());
-    new_str.parse::<usize>().expect("should be a number")
+    new_str.parse().ok()
 }
 
-fn as_octal(input: usize) -> usize {
-    format!("{input:o}")
-        .parse()
-        .expect("octal digits are all in decimal digits")
+fn as_octal(input: usize) -> Option<usize> {
+    format!("{input:o}").parse().ok()
 }
 
 #[cfg(test)]
@@ -219,5 +232,21 @@ mod tests {
             button.apply(input),
             Err(AocError::Overflow)
         ));
+    }
+
+    #[rstest]
+    #[case::within(Button::Mul(2), 4096, 8192)]
+    #[case::too_big(Button::Mul(2), 8192, 8192)]
+    #[case::exactly_the_limit(Button::Mul(3), 3333, 9999)]
+    #[case::append_up_to_the_limit(Button::Constant(9), 999, 9999)]
+    #[case::five_octal_digits(Button::Octal, 9999, 9999)]
+    #[case::overflowing_mul(Button::Mul(9_223_372_036_854_775_807), 2, 2)]
+    #[case::overflowing_constant(Button::Constant(usize::MAX), 2, 2)]
+    #[case::overflowing_replace(Button::Replace(1, 1_000_000), 1111, 1111)]
+    fn test_apply_limited(#[case] button: Button, #[case] input: usize, #[case] expected: usize) {
+        assert_eq!(
+            expected,
+            button.apply_limited::<9999>(input)
+        );
     }
 }
